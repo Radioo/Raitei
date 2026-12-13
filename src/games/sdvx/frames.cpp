@@ -21,20 +21,24 @@ void write_session_key(std::uint8_t* frame, std::uint64_t key) {
     std::memcpy(frame, &key, sizeof key);
 }
 
-void point_local_endpoint_at_global(std::uint8_t* frame, std::size_t size) {
+void point_local_endpoint_at_global(std::uint8_t* frame, std::size_t size, const FrameLayout& frames) {
     const auto type = frame_type(frame);
-    if ((type == joiner_intro_type || type == peer_info_type) && size >= intro_frame_size) {
-        std::memcpy(frame + intro_local_endpoint, frame + intro_global_endpoint, intro_endpoint_size);
+    if ((type == joiner_intro_type || type == peer_info_type) && size >= frames.intro_frame_size) {
+        std::memcpy(frame + frames.intro_local_endpoint, frame + frames.intro_global_endpoint, intro_endpoint_size);
     }
 }
 
 }
 
-std::uint64_t session_key(std::uint32_t network_order) {
-    return std::byteswap(network_order);
+std::uint64_t session_key(std::uint32_t network_order, const FrameLayout& frames) {
+    const auto value = std::byteswap(network_order);
+    if (frames.key_extension == KeyExtension::sign) {
+        return static_cast<std::uint64_t>(static_cast<std::int64_t>(static_cast<std::int32_t>(value)));
+    }
+    return value;
 }
 
-int deliver(const Received& received, std::uint8_t* buffer, int capacity, std::uint64_t key) {
+int deliver(const Received& received, std::uint8_t* buffer, int capacity, std::uint64_t key, const FrameLayout& frames) {
     switch (received.status) {
     case Received::Status::empty:
         return nothing_received;
@@ -51,7 +55,7 @@ int deliver(const Received& received, std::uint8_t* buffer, int capacity, std::u
     }
     std::memcpy(buffer, received.bytes.data(), size);
     write_session_key(buffer, key);
-    point_local_endpoint_at_global(buffer, size);
+    point_local_endpoint_at_global(buffer, size, frames);
     return static_cast<int>(size);
 }
 

@@ -57,6 +57,7 @@ struct Hooks {
 };
 
 Hooks hooks;
+const FrameLayout* frames = nullptr;
 Tunnel* tunnel = nullptr;
 const SignalingClient* signaling = nullptr;
 std::atomic<std::uint64_t> host_session_key{0};
@@ -75,7 +76,7 @@ int property_get(std::uint8_t* out) {
 
     std::uint32_t nic_ip = 0;
     std::memcpy(&nic_ip, out + property_nic_ip, sizeof nic_ip);
-    host_session_key = session_key(nic_ip);
+    host_session_key = session_key(nic_ip, *frames);
 
     const auto self = signaling->registration();
     if (!self) {
@@ -108,7 +109,7 @@ int connect_request(std::uint32_t ip, std::uint16_t port) {
     if (!is_virtual_address(ip)) {
         return hooks.connect_request.call<int>(ip, port);
     }
-    client_session_key = session_key(ip);
+    client_session_key = session_key(ip, *frames);
     connect_reported = false;
     tunnel->connect(client_socket, ip);
     return requested;
@@ -145,7 +146,7 @@ int tcp_sendto(int socket, const std::uint8_t* frame, int length) {
 int tcp_recvfrom(int socket, std::uint8_t* buffer, int capacity, int fourth, int fifth) {
     if (tunnel->owns(socket)) {
         const auto key = socket == client_socket ? client_session_key.load() : host_session_key.load();
-        return deliver(tunnel->receive(socket), buffer, capacity, key);
+        return deliver(tunnel->receive(socket), buffer, capacity, key, *frames);
     }
     return hooks.tcp_recvfrom.call<int>(socket, buffer, capacity, fourth, fifth);
 }
@@ -208,7 +209,7 @@ int udp_recvfrom(std::uint8_t* buffer, int capacity, std::uint32_t* ip, std::uin
     const auto key = tunnel->remote(client_socket) == datagram->from ? client_session_key.load() : host_session_key.load();
     *ip = datagram->from;
     *port = 0;
-    return deliver(Received{Received::Status::frame, datagram->bytes}, buffer, capacity, key);
+    return deliver(Received{Received::Status::frame, datagram->bytes}, buffer, capacity, key, *frames);
 }
 
 bool hook(HMODULE ess, const char* name, safetyhook::InlineHook& slot, void* detour) {
@@ -226,9 +227,8 @@ bool hook(HMODULE ess, const char* name, safetyhook::InlineHook& slot, void* det
     return true;
 }
 
-}
-
-bool install_ess_hooks(HMODULE ess, Tunnel& target_tunnel, SignalingClient& target_signaling) {
+bool install_ess_hooks(HMODULE ess, Tunnel& target_tunnel, SignalingClient& target_signaling, const FrameLayout& layout) {
+    frames = &layout;
     tunnel = &target_tunnel;
     signaling = &target_signaling;
 
@@ -249,5 +249,17 @@ bool install_ess_hooks(HMODULE ess, Tunnel& target_tunnel, SignalingClient& targ
     };
     return std::ranges::all_of(results, [](bool installed) { return installed; });
 }
+
+}
+
+#if defined(_M_X64)
+bool install_nabla_hooks(HMODULE ess, Tunnel& target_tunnel, SignalingClient& target_signaling) {
+    return install_ess_hooks(ess, target_tunnel, target_signaling, nabla_frames);
+}
+#elif defined(_M_IX86)
+bool install_booth_hooks(HMODULE ess, Tunnel& target_tunnel, SignalingClient& target_signaling) {
+    return install_ess_hooks(ess, target_tunnel, target_signaling, booth_frames);
+}
+#endif
 
 }

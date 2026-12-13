@@ -17,18 +17,37 @@
         "VCPKG_TARGET_TRIPLET": "x64-windows-static",
         "VCPKG_HOST_TRIPLET": "x64-windows"
       }
+    },
+    {
+      "name": "release-x86",
+      "inherits": "release",
+      "binaryDir": "${sourceDir}/build-x86",
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "x86-windows-static"
+      }
     }
   ],
   "buildPresets": [
     {
       "name": "release",
       "configurePreset": "release"
+    },
+    {
+      "name": "release-x86",
+      "configurePreset": "release-x86"
     }
   ],
   "testPresets": [
     {
       "name": "release",
       "configurePreset": "release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "release-x86",
+      "configurePreset": "release-x86",
       "output": {
         "outputOnFailure": true
       }

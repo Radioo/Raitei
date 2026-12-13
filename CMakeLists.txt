@@ -45,21 +45,25 @@ find_package(spdlog CONFIG REQUIRED)
 find_package(Catch2 3 CONFIG REQUIRED)
 
 add_library(raitei_core STATIC
-    src/core/address_queries.cpp
-    src/core/import_table.cpp
     src/core/ipv4.cpp
     src/core/module_scan.cpp
     src/core/services_hook.cpp
     src/core/signaling.cpp
     src/core/tunnel.cpp
-    src/games/ccj/ccj_hooks.cpp
-    src/games/ccj/unet_bridge.cpp
     src/games/games.cpp
-    src/games/iidx/iidx_hooks.cpp
-    src/games/iidx/virtual_network.cpp
     src/games/sdvx/ess_hooks.cpp
     src/games/sdvx/frames.cpp
 )
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    target_sources(raitei_core PRIVATE
+        src/core/address_queries.cpp
+        src/core/import_table.cpp
+        src/games/ccj/ccj_hooks.cpp
+        src/games/ccj/unet_bridge.cpp
+        src/games/iidx/iidx_hooks.cpp
+        src/games/iidx/virtual_network.cpp
+    )
+endif()
 target_include_directories(raitei_core PUBLIC src ${DETOURS_INCLUDE_DIR})
 target_compile_definitions(raitei_core PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
 target_compile_options(raitei_core PUBLIC $<$<COMPILE_LANGUAGE:CXX>:/W4 /utf-8 /permissive->)
@@ -77,20 +81,27 @@ add_library(raitei SHARED
     "${CMAKE_BINARY_DIR}/version.rc"
 )
 target_compile_definitions(raitei PRIVATE RAITEI_VERSION="${RAITEI_VERSION}")
+if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+    set_target_properties(raitei PROPERTIES OUTPUT_NAME raitei32)
+endif()
 target_link_libraries(raitei PRIVATE raitei_core)
 
 enable_testing()
 add_executable(raitei_tests
-    tests/address_queries_test.cpp
     tests/frames_test.cpp
     tests/ipv4_test.cpp
     tests/signaling_test.cpp
     tests/signaling_tls_test.cpp
     tests/tunnel_test.cpp
-    tests/unet_bridge_test.cpp
-    tests/virtual_network_test.cpp
     tests/loopback_signaling.cpp
 )
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    target_sources(raitei_tests PRIVATE
+        tests/address_queries_test.cpp
+        tests/unet_bridge_test.cpp
+        tests/virtual_network_test.cpp
+    )
+endif()
 target_link_libraries(raitei_tests PRIVATE raitei_core Catch2::Catch2WithMain OpenSSL::Crypto)
 include(Catch)
 catch_discover_tests(raitei_tests DISCOVERY_MODE PRE_TEST)
