@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstring>
 #include <numeric>
+#include <utility>
 #include <vector>
 
 using namespace raitei;
@@ -41,9 +42,9 @@ TEST_CASE("a NABLA session key is the big-endian value of the address") {
     CHECK(session_key(*parse_address("192.0.2.10"), nabla_frames) == 0x00000000c000020aULL);
 }
 
-TEST_CASE("a BOOTH session key is the big-endian value of the address, sign-extended") {
-    CHECK(session_key(*parse_address("192.0.2.10"), booth_frames) == 0xffffffffc000020aULL);
-    CHECK(session_key(*parse_address("100.88.12.34"), booth_frames) == 0x0000000064580c22ULL);
+TEST_CASE("a 32-bit game's session key is the big-endian value of the address, sign-extended") {
+    CHECK(session_key(*parse_address("192.0.2.10"), x86_frames) == 0xffffffffc000020aULL);
+    CHECK(session_key(*parse_address("100.88.12.34"), x86_frames) == 0x0000000064580c22ULL);
 }
 
 TEST_CASE("nothing to read and a closed link map to the game's return codes") {
@@ -70,22 +71,25 @@ TEST_CASE("frames the game cannot hold are dropped instead of overflowing its bu
 }
 
 TEST_CASE("joiner intro and peer info frames name the sender's global endpoint twice") {
-    const auto frames = GENERATE(nabla_frames, booth_frames);
+    const auto [frames, intro] = GENERATE(
+        std::pair{nabla_frames, nabla_intro}, std::pair{x86_frames, booth_intro}, std::pair{x86_frames, infinite_infection_intro});
     for (const auto type : {joiner_intro_type, peer_info_type}) {
-        const auto frame = numbered_frame(frames.intro_frame_size, type);
+        const auto frame = numbered_frame(intro.frame_size, type);
+        auto expected = frame;
+        std::memcpy(expected.data(), &receiver_key, sizeof receiver_key);
+        std::copy_n(frame.begin() + intro.global_endpoint, intro_endpoint_size, expected.begin() + intro.local_endpoint);
         std::vector<std::uint8_t> buffer(game_capacity);
 
-        REQUIRE(deliver(arrived(frame), buffer.data(), game_capacity, receiver_key, frames) == static_cast<int>(frames.intro_frame_size));
-        CHECK(std::equal(frame.begin() + frames.intro_global_endpoint, frame.begin() + frames.intro_global_endpoint + intro_endpoint_size,
-            buffer.begin() + frames.intro_local_endpoint));
-        CHECK(std::equal(frame.begin() + frames.intro_global_endpoint, frame.begin() + frames.intro_global_endpoint + intro_endpoint_size,
-            buffer.begin() + frames.intro_global_endpoint));
+        REQUIRE(deliver(arrived(frame), buffer.data(), game_capacity, receiver_key, frames) == static_cast<int>(frame.size()));
+        buffer.resize(frame.size());
+        CHECK(buffer == expected);
     }
 }
 
-TEST_CASE("other frames and short intro frames keep their endpoints") {
-    const auto frames = GENERATE(nabla_frames, booth_frames);
-    for (const auto& frame : {numbered_frame(frames.intro_frame_size, 5), numbered_frame(frames.intro_frame_size - 1, joiner_intro_type)}) {
+TEST_CASE("other frames and frames of an unknown intro size keep their endpoints") {
+    const auto [frames, intro] = GENERATE(
+        std::pair{nabla_frames, nabla_intro}, std::pair{x86_frames, booth_intro}, std::pair{x86_frames, infinite_infection_intro});
+    for (const auto& frame : {numbered_frame(intro.frame_size, 5), numbered_frame(intro.frame_size - 1, joiner_intro_type)}) {
         std::vector<std::uint8_t> buffer(game_capacity);
 
         REQUIRE(deliver(arrived(frame), buffer.data(), game_capacity, receiver_key, frames) == static_cast<int>(frame.size()));

@@ -25,6 +25,7 @@ struct Avs {
 constexpr std::array avs_builds{
     Avs{L"avs2-ea3.dll", L"avs2-core.dll", "XCgsqzn00000af"},
     Avs{L"libavs-win32-ea3.dll", L"libavs-win32.dll", "XCd229cc000009"},
+    Avs{L"libavs-win32-ea3.dll", L"libavs-win32.dll", "XCnbrep70000af"},
 };
 
 constexpr std::string_view receiver_log_string = "services: no url.";
@@ -54,7 +55,9 @@ std::intptr_t services_receiver(void* context, void* services) {
 
 bool install_services_hook(SignalingClient& target_signaling) {
     const auto loaded = std::ranges::find_if(avs_builds, [](const Avs& avs) {
-        return GetModuleHandleW(avs.ea3_module.data()) != nullptr && GetModuleHandleW(avs.core_module.data()) != nullptr;
+        const HMODULE core = GetModuleHandleW(avs.core_module.data());
+        return GetModuleHandleW(avs.ea3_module.data()) != nullptr && core != nullptr &&
+               GetProcAddress(core, avs.property_node_refer_export) != nullptr;
     });
     if (loaded == avs_builds.end()) {
         spdlog::error("no supported AVS build is loaded");
@@ -64,10 +67,6 @@ bool install_services_hook(SignalingClient& target_signaling) {
     const HMODULE core = GetModuleHandleW(loaded->core_module.data());
 
     property_node_refer = reinterpret_cast<PropertyNodeRefer>(GetProcAddress(core, loaded->property_node_refer_export));
-    if (property_node_refer == nullptr) {
-        spdlog::error("property_node_refer ({}) not found in the AVS core", loaded->property_node_refer_export);
-        return false;
-    }
 
     void* receiver = find_function_referencing(ea3, receiver_log_string);
     if (receiver == nullptr) {

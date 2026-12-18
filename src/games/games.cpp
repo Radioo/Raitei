@@ -19,7 +19,7 @@ constexpr std::array games{
     Game{"beatmania IIDX", L"bm2dx.dll", &install_iidx_hooks},
     Game{"CHASE CHASE JOKERS", L"kamunity.dll", &install_ccj_hooks, L"game/chaseproject.exe"},
 #elif defined(_M_IX86)
-    Game{"SOUND VOLTEX BOOTH", L"ess.dll", &install_booth_hooks},
+    Game{"SOUND VOLTEX 1 and 2", L"ess.dll", &install_x86_hooks},
 #endif
 };
 

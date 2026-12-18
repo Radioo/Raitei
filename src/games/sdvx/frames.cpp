@@ -2,6 +2,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <bit>
 #include <cstring>
 
@@ -23,8 +24,12 @@ void write_session_key(std::uint8_t* frame, std::uint64_t key) {
 
 void point_local_endpoint_at_global(std::uint8_t* frame, std::size_t size, const FrameLayout& frames) {
     const auto type = frame_type(frame);
-    if ((type == joiner_intro_type || type == peer_info_type) && size >= frames.intro_frame_size) {
-        std::memcpy(frame + frames.intro_local_endpoint, frame + frames.intro_global_endpoint, intro_endpoint_size);
+    if (type != joiner_intro_type && type != peer_info_type) {
+        return;
+    }
+    const auto intro = std::ranges::find(frames.intros, size, &IntroLayout::frame_size);
+    if (intro != frames.intros.end()) {
+        std::memcpy(frame + intro->local_endpoint, frame + intro->global_endpoint, intro_endpoint_size);
     }
 }
 

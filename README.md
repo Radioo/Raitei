@@ -10,7 +10,7 @@ allow one. The matching server pairs the cabinets, relays the WebRTC signaling b
 out short-lived TURN credentials.
 
 Supported: 
-- SOUND VOLTEX 1 and 7
+- SOUND VOLTEX 1, 2 and 7
 - beatmania IIDX 25 and up
 - CHASE CHASE JOKERS
 

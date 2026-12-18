@@ -2,8 +2,10 @@
 
 #include "core/tunnel.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 
 namespace raitei {
 
@@ -19,17 +21,26 @@ enum class KeyExtension {
     sign,
 };
 
+struct IntroLayout {
+    std::size_t global_endpoint;
+    std::size_t local_endpoint;
+    std::size_t frame_size;
+};
+
 struct FrameLayout {
-    std::size_t intro_global_endpoint;
-    std::size_t intro_local_endpoint;
-    std::size_t intro_frame_size;
+    std::span<const IntroLayout> intros;
     KeyExtension key_extension;
 };
 
-constexpr FrameLayout nabla_frames{
-    .intro_global_endpoint = 256, .intro_local_endpoint = 264, .intro_frame_size = 272, .key_extension = KeyExtension::zero};
-constexpr FrameLayout booth_frames{
-    .intro_global_endpoint = 124, .intro_local_endpoint = 132, .intro_frame_size = 140, .key_extension = KeyExtension::sign};
+constexpr IntroLayout nabla_intro{.global_endpoint = 256, .local_endpoint = 264, .frame_size = 272};
+constexpr IntroLayout booth_intro{.global_endpoint = 124, .local_endpoint = 132, .frame_size = 140};
+constexpr IntroLayout infinite_infection_intro{.global_endpoint = 144, .local_endpoint = 152, .frame_size = 160};
+
+inline constexpr std::array nabla_intros{nabla_intro};
+inline constexpr std::array x86_intros{booth_intro, infinite_infection_intro};
+
+constexpr FrameLayout nabla_frames{.intros = nabla_intros, .key_extension = KeyExtension::zero};
+constexpr FrameLayout x86_frames{.intros = x86_intros, .key_extension = KeyExtension::sign};
 
 std::uint64_t session_key(std::uint32_t network_order, const FrameLayout& frames);
 int deliver(const Received& received, std::uint8_t* buffer, int capacity, std::uint64_t key, const FrameLayout& frames);
