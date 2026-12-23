@@ -36,10 +36,10 @@ std::uint64_t key_in(const std::vector<std::uint8_t>& buffer) {
 
 }
 
-TEST_CASE("a NABLA session key is the big-endian value of the address") {
-    CHECK(session_key(*parse_address("10.20.30.40"), nabla_frames) == receiver_key);
-    CHECK(session_key(*parse_address("100.88.12.34"), nabla_frames) == 0x0000000064580c22ULL);
-    CHECK(session_key(*parse_address("192.0.2.10"), nabla_frames) == 0x00000000c000020aULL);
+TEST_CASE("a 64-bit game's session key is the big-endian value of the address") {
+    CHECK(session_key(*parse_address("10.20.30.40"), x64_frames) == receiver_key);
+    CHECK(session_key(*parse_address("100.88.12.34"), x64_frames) == 0x0000000064580c22ULL);
+    CHECK(session_key(*parse_address("192.0.2.10"), x64_frames) == 0x00000000c000020aULL);
 }
 
 TEST_CASE("a 32-bit game's session key is the big-endian value of the address, sign-extended") {
@@ -49,15 +49,15 @@ TEST_CASE("a 32-bit game's session key is the big-endian value of the address, s
 
 TEST_CASE("nothing to read and a closed link map to the game's return codes") {
     std::vector<std::uint8_t> buffer(game_capacity);
-    CHECK(deliver(Received{Received::Status::empty, {}}, buffer.data(), game_capacity, receiver_key, nabla_frames) == nothing_received);
-    CHECK(deliver(Received{Received::Status::closed, {}}, buffer.data(), game_capacity, receiver_key, nabla_frames) == disconnected);
+    CHECK(deliver(Received{Received::Status::empty, {}}, buffer.data(), game_capacity, receiver_key, x64_frames) == nothing_received);
+    CHECK(deliver(Received{Received::Status::closed, {}}, buffer.data(), game_capacity, receiver_key, x64_frames) == disconnected);
 }
 
 TEST_CASE("a frame gets the receiver's session key and keeps the rest") {
     const auto frame = numbered_frame(64, 7);
     std::vector<std::uint8_t> buffer(game_capacity);
 
-    REQUIRE(deliver(arrived(frame), buffer.data(), game_capacity, receiver_key, nabla_frames) == 64);
+    REQUIRE(deliver(arrived(frame), buffer.data(), game_capacity, receiver_key, x64_frames) == 64);
     CHECK(key_in(buffer) == receiver_key);
     CHECK(std::equal(frame.begin() + 8, frame.end(), buffer.begin() + 8));
 }
@@ -65,14 +65,15 @@ TEST_CASE("a frame gets the receiver's session key and keeps the rest") {
 TEST_CASE("frames the game cannot hold are dropped instead of overflowing its buffer") {
     std::vector<std::uint8_t> buffer(game_capacity, 0xEE);
 
-    CHECK(deliver(arrived(numbered_frame(game_capacity + 1, 7)), buffer.data(), game_capacity, receiver_key, nabla_frames) == nothing_received);
-    CHECK(deliver(arrived(std::vector<std::uint8_t>(frame_header_size - 1, 1)), buffer.data(), game_capacity, receiver_key, nabla_frames) == nothing_received);
+    CHECK(deliver(arrived(numbered_frame(game_capacity + 1, 7)), buffer.data(), game_capacity, receiver_key, x64_frames) == nothing_received);
+    CHECK(deliver(arrived(std::vector<std::uint8_t>(frame_header_size - 1, 1)), buffer.data(), game_capacity, receiver_key, x64_frames) == nothing_received);
     CHECK(std::all_of(buffer.begin(), buffer.end(), [](std::uint8_t byte) { return byte == 0xEE; }));
 }
 
 TEST_CASE("joiner intro and peer info frames name the sender's global endpoint twice") {
     const auto [frames, intro] = GENERATE(
-        std::pair{nabla_frames, nabla_intro}, std::pair{x86_frames, booth_intro}, std::pair{x86_frames, infinite_infection_intro});
+        std::pair{x64_frames, vivid_wave_intro}, std::pair{x64_frames, exceed_gear_intro}, std::pair{x64_frames, nabla_intro},
+        std::pair{x86_frames, booth_intro}, std::pair{x86_frames, infinite_infection_to_heavenly_haven_intro});
     for (const auto type : {joiner_intro_type, peer_info_type}) {
         const auto frame = numbered_frame(intro.frame_size, type);
         auto expected = frame;
@@ -88,7 +89,8 @@ TEST_CASE("joiner intro and peer info frames name the sender's global endpoint t
 
 TEST_CASE("other frames and frames of an unknown intro size keep their endpoints") {
     const auto [frames, intro] = GENERATE(
-        std::pair{nabla_frames, nabla_intro}, std::pair{x86_frames, booth_intro}, std::pair{x86_frames, infinite_infection_intro});
+        std::pair{x64_frames, vivid_wave_intro}, std::pair{x64_frames, exceed_gear_intro}, std::pair{x64_frames, nabla_intro},
+        std::pair{x86_frames, booth_intro}, std::pair{x86_frames, infinite_infection_to_heavenly_haven_intro});
     for (const auto& frame : {numbered_frame(intro.frame_size, 5), numbered_frame(intro.frame_size - 1, joiner_intro_type)}) {
         std::vector<std::uint8_t> buffer(game_capacity);
 

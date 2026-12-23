@@ -32,14 +32,16 @@ struct FrameLayout {
     KeyExtension key_extension;
 };
 
-constexpr IntroLayout nabla_intro{.global_endpoint = 256, .local_endpoint = 264, .frame_size = 272};
 constexpr IntroLayout booth_intro{.global_endpoint = 124, .local_endpoint = 132, .frame_size = 140};
-constexpr IntroLayout infinite_infection_intro{.global_endpoint = 144, .local_endpoint = 152, .frame_size = 160};
+constexpr IntroLayout infinite_infection_to_heavenly_haven_intro{.global_endpoint = 144, .local_endpoint = 152, .frame_size = 160};
+constexpr IntroLayout vivid_wave_intro{.global_endpoint = 148, .local_endpoint = 156, .frame_size = 164};
+constexpr IntroLayout exceed_gear_intro{.global_endpoint = 180, .local_endpoint = 188, .frame_size = 196};
+constexpr IntroLayout nabla_intro{.global_endpoint = 256, .local_endpoint = 264, .frame_size = 272};
 
-inline constexpr std::array nabla_intros{nabla_intro};
-inline constexpr std::array x86_intros{booth_intro, infinite_infection_intro};
+inline constexpr std::array x64_intros{vivid_wave_intro, exceed_gear_intro, nabla_intro};
+inline constexpr std::array x86_intros{booth_intro, infinite_infection_to_heavenly_haven_intro};
 
-constexpr FrameLayout nabla_frames{.intros = nabla_intros, .key_extension = KeyExtension::zero};
+constexpr FrameLayout x64_frames{.intros = x64_intros, .key_extension = KeyExtension::zero};
 constexpr FrameLayout x86_frames{.intros = x86_intros, .key_extension = KeyExtension::sign};
 
 std::uint64_t session_key(std::uint32_t network_order, const FrameLayout& frames);

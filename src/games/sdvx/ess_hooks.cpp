@@ -253,8 +253,8 @@ bool install_ess_hooks(HMODULE ess, Tunnel& target_tunnel, SignalingClient& targ
 }
 
 #if defined(_M_X64)
-bool install_nabla_hooks(HMODULE ess, Tunnel& target_tunnel, SignalingClient& target_signaling) {
-    return install_ess_hooks(ess, target_tunnel, target_signaling, nabla_frames);
+bool install_x64_hooks(HMODULE ess, Tunnel& target_tunnel, SignalingClient& target_signaling) {
+    return install_ess_hooks(ess, target_tunnel, target_signaling, x64_frames);
 }
 #elif defined(_M_IX86)
 bool install_x86_hooks(HMODULE ess, Tunnel& target_tunnel, SignalingClient& target_signaling) {
